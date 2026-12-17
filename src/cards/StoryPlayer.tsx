@@ -27,6 +27,14 @@ interface StoryCardProps {
   data: RepoWrapped;
 }
 
+function pluralize(count: number, singular: string): string {
+  return count === 1 ? singular : `${singular}s`;
+}
+
+export function formatCount(count: number, singular: string): string {
+  return `${count.toLocaleString()} ${pluralize(count, singular)}`;
+}
+
 function useReducedMotion() {
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -106,7 +114,7 @@ function CommitCountCard({ data, active }: StoryCardProps & { active: boolean })
       <strong className="rw-count" aria-live="off">
         {count.toLocaleString()}
       </strong>
-      <p className="rw-count-label">commits</p>
+      <p className="rw-count-label">{pluralize(count, "commit")}</p>
       <p className="rw-supporting">One year. A thousand tiny leaps.</p>
     </div>
   );
@@ -219,13 +227,15 @@ function CommitHeatmapCard({ data }: StoryCardProps) {
                       )
                         .toISOString()
                         .slice(0, 10);
+                      const commitCount = formatCount(commits, "commit");
+
                       return (
                         <span
-                          aria-label={`${date}, ${weekdayNames[weekday]}: ${commits} commits`}
+                          aria-label={`${date}, ${weekdayNames[weekday]}: ${commitCount}`}
                           className="rw-heatmap-cell"
                           data-level={Math.min(4, Math.ceil((commits / peak) * 4))}
                           key={date}
-                          title={`${commits} commits`}
+                          title={commitCount}
                         />
                       );
                     })}
@@ -266,7 +276,9 @@ function BusiestCard({ data }: StoryCardProps) {
       <p className="rw-kicker">The momentum moment</p>
       <div className="rw-milestone">
         <span className="rw-milestone-value">{data.busiestMonth.commits}</span>
-        <span className="rw-milestone-label">commits in</span>
+        <span className="rw-milestone-label">
+          {pluralize(data.busiestMonth.commits, "commit")} in
+        </span>
         <strong
           className="rw-milestone-title"
           style={{
@@ -285,7 +297,7 @@ function BusiestCard({ data }: StoryCardProps) {
       <div className="rw-milestone rw-day-milestone">
         <strong className="rw-milestone-title">{day}</strong>
         <span className="rw-milestone-label">
-          busiest day · {data.busiestDay.commits} commits
+          busiest day · {formatCount(data.busiestDay.commits, "commit")}
         </span>
       </div>
     </div>
@@ -322,7 +334,9 @@ function StreakCard({ data, active }: StoryCardProps & { active: boolean }) {
       <p className="rw-kicker">Couldn’t stop, wouldn’t stop</p>
       <span className="rw-flame" aria-hidden="true">🔥</span>
       <strong className="rw-streak-number">{data.longestStreakDays}</strong>
-      <p className="rw-streak-label">days in a row</p>
+      <p className="rw-streak-label">
+        {pluralize(data.longestStreakDays, "day")} in a row
+      </p>
       <div className="rw-streak-track" aria-hidden="true">
         <span style={{ transform: `scaleX(${growth})` }} />
       </div>
@@ -386,7 +400,7 @@ function PersonaCard({ data }: StoryCardProps) {
                     "--dot-opacity": `${Math.max(14, Math.round((commits / max) * 100))}%`,
                     "--dot-delay": `${-Math.round((commits / max) * 1000)}ms`,
                   } as CSSProperties}
-                  title={`${weekdays[weekday]} ${hour}:00 · ${commits} commits`}
+                  title={`${weekdays[weekday]} ${hour}:00 · ${formatCount(commits, "commit")}`}
                 />
               ))}
             </div>
@@ -443,7 +457,11 @@ function ContributorsCard({ data }: StoryCardProps) {
   return (
     <div className="rw-card-content rw-contributors">
       <p className="rw-kicker">Better, together</p>
-      <h2 className="rw-title">The people behind it.</h2>
+      <h2 className="rw-title">
+        {data.topContributors.length === 1
+          ? "The person behind it."
+          : "The people behind it."}
+      </h2>
       <div className="rw-contributor-list">
         {data.topContributors.length > 0 ? (
           data.topContributors.map((contributor, index) => (
@@ -460,7 +478,7 @@ function ContributorsCard({ data }: StoryCardProps) {
               />
               <div className="rw-contributor-info">
                 <strong>{contributor.login}</strong>
-                <span>{contributor.commits.toLocaleString()} commits</span>
+                <span>{formatCount(contributor.commits, "commit")}</span>
               </div>
               <span className="rw-contributor-rank">
                 {String(index + 1).padStart(2, "0")}
@@ -478,6 +496,7 @@ function ContributorsCard({ data }: StoryCardProps) {
 export function SummaryCard({ data }: StoryCardProps) {
   const peakWeek = Math.max(1, ...data.commitsByWeek);
   const { month, year } = getBusiestMonthParts(data);
+  const topContributors = data.topContributors.slice(0, 3);
 
   return (
     <article
@@ -491,16 +510,16 @@ export function SummaryCard({ data }: StoryCardProps) {
       </header>
       <div className="rw-summary-total">
         <strong>{data.totalCommits.toLocaleString()}</strong>
-        <span>commits</span>
+        <span>{pluralize(data.totalCommits, "commit")}</span>
       </div>
       <div className="rw-summary-stats">
         <div>
-          <strong>{data.longestStreakDays} days</strong>
+          <strong>{formatCount(data.longestStreakDays, "day")}</strong>
           <span>longest streak</span>
         </div>
         <div>
           <strong>{month}</strong>
-          <span>{year} · {data.busiestMonth.commits} commits</span>
+          <span>{year} · {formatCount(data.busiestMonth.commits, "commit")}</span>
         </div>
         <div>
           <strong>{data.persona}</strong>
@@ -508,7 +527,7 @@ export function SummaryCard({ data }: StoryCardProps) {
         </div>
         <div>
           <strong>{formatStoryDate(data.busiestDay.date)}</strong>
-          <span>{data.busiestDay.commits} commits in one day</span>
+          <span>{formatCount(data.busiestDay.commits, "commit")} in one day</span>
         </div>
       </div>
       <div className="rw-summary-languages">
@@ -522,13 +541,17 @@ export function SummaryCard({ data }: StoryCardProps) {
         )}
       </div>
       <section className="rw-summary-contributors" aria-label="Top contributors">
-        <h3>Top contributors</h3>
-        {data.topContributors.length > 0 ? (
-          data.topContributors.slice(0, 3).map((contributor) => (
+        <h3>
+          {topContributors.length > 0
+            ? `Top ${formatCount(topContributors.length, "contributor")}`
+            : "Top contributors"}
+        </h3>
+        {topContributors.length > 0 ? (
+          topContributors.map((contributor) => (
             <div className="rw-summary-contributor" key={contributor.login}>
               <img alt="" src={contributor.avatarUrl} />
               <strong>{contributor.login}</strong>
-              <span>{contributor.commits.toLocaleString()} commits</span>
+              <span>{formatCount(contributor.commits, "commit")}</span>
             </div>
           ))
         ) : (

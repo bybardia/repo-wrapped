@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { sampleRepoWrapped } from "../fixtures/sample";
-import { StoryPlayer, SummaryCard } from "./StoryPlayer";
+import { formatCount, StoryPlayer, SummaryCard } from "./StoryPlayer";
 
 describe("story cards", () => {
   it("renders a nine-step player starting with the repository intro", () => {
@@ -39,6 +39,29 @@ describe("story cards", () => {
     expect(markup).toContain("fern-codes");
     expect(markup).toContain("mossy-bits");
     expect(markup).not.toContain("RW / 52");
+  });
+
+  it("uses singular labels for one commit, day, and contributor", () => {
+    const data = {
+      ...sampleRepoWrapped,
+      totalCommits: 1,
+      longestStreakDays: 1,
+      busiestMonth: { ...sampleRepoWrapped.busiestMonth, commits: 1 },
+      busiestDay: { ...sampleRepoWrapped.busiestDay, commits: 1 },
+      topContributors: [{ ...sampleRepoWrapped.topContributors[0], commits: 1 }],
+    };
+    const markup = renderToStaticMarkup(<SummaryCard data={data} />);
+
+    expect(formatCount(1, "day")).toBe("1 day");
+    expect(formatCount(1, "commit")).toBe("1 commit");
+    expect(formatCount(1, "contributor")).toBe("1 contributor");
+    expect(formatCount(2, "commit")).toBe("2 commits");
+    expect(markup).toContain("<span>commit</span>");
+    expect(markup).toContain("<strong>1 day</strong>");
+    expect(markup).toContain("1 commit in one day");
+    expect(markup).toContain("Top 1 contributor");
+    expect(markup).not.toContain("1 commits");
+    expect(markup).not.toContain("1 days");
   });
 
   it("sets a shrink-to-fit name size for long repository names", () => {
