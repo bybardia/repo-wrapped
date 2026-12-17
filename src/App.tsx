@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { sampleRepoWrapped } from "./fixtures/sample";
 
 export default function App() {
-  const [repoUrl, setRepoUrl] = useState("https://github.com/vercel/next.js");
+  const [repoUrl, setRepoUrl] = useState("");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

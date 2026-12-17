@@ -6,7 +6,7 @@ const commitsByWeek = [
   45, 37, 33, 48, 39, 35, 44, 52, 43, 38, 47, 56, 49, 42, 51,
 ];
 
-const commitsByDay = Array.from({ length: 365 }, (_, day) =>
+const commitsByDay = Array.from({ length: 364 }, (_, day) =>
   day % 7 === 2 || day % 7 === 5 ? (day * 7) % 8 : (day * 11) % 4,
 );
 
@@ -14,7 +14,7 @@ const punchCard = Array.from({ length: 7 }, (_, weekday) =>
   Array.from({ length: 24 }, (_, hour) => {
     const workHours = hour >= 9 && hour <= 17;
     const eveningPeak = hour >= 20 && hour <= 23;
-    const weekdayWeight = weekday < 5 ? 2 : 1;
+    const weekdayWeight = weekday >= 1 && weekday <= 5 ? 2 : 1;
     return Math.max(
       0,
       (workHours ? 5 : eveningPeak ? 3 : 1) * weekdayWeight -
@@ -25,58 +25,59 @@ const punchCard = Array.from({ length: 7 }, (_, weekday) =>
 
 export const sampleRepoWrapped: RepoWrapped = {
   repo: {
-    fullName: "vercel/next.js",
-    description: "The React Framework for the Web",
-    stars: 132_400,
-    htmlUrl: "https://github.com/vercel/next.js",
+    fullName: "octo-studio/pixel-forge",
+    description: "A fictional toolkit for creating tiny worlds.",
+    stars: 2_847,
+    htmlUrl: "https://github.com/octo-studio/pixel-forge",
   },
-  totalCommits: 1_847,
+  totalCommits: 1_284,
   commitsByWeek,
   commitsByDay,
+  periodStart: "2025-01-05",
   busiestMonth: {
-    name: "October",
-    commits: 214,
+    name: "September",
+    commits: 156,
   },
   busiestDay: {
     date: "2025-10-14",
-    commits: 38,
+    commits: 27,
   },
-  longestStreakDays: 19,
+  longestStreakDays: 16,
   punchCard,
   peakHour: 22,
-  peakWeekday: 2,
+  peakWeekday: 5,
   persona: "Night Owl",
   languages: [
-    { name: "TypeScript", percent: 68 },
-    { name: "JavaScript", percent: 22 },
-    { name: "Rust", percent: 6 },
+    { name: "TypeScript", percent: 61 },
+    { name: "Rust", percent: 24 },
+    { name: "CSS", percent: 11 },
     { name: "Other", percent: 4 },
   ],
   topContributors: [
     {
-      login: "timneutkens",
-      avatarUrl: "https://github.com/timneutkens.png",
-      commits: 142,
+      login: "pixel-pioneer",
+      avatarUrl: "https://avatars.githubusercontent.com/u/9919?v=4",
+      commits: 118,
     },
     {
-      login: "ijjk",
-      avatarUrl: "https://github.com/ijjk.png",
-      commits: 119,
+      login: "fern-codes",
+      avatarUrl: "https://avatars.githubusercontent.com/u/9919?v=4",
+      commits: 93,
     },
     {
-      login: "leerob",
-      avatarUrl: "https://github.com/leerob.png",
-      commits: 96,
+      login: "mossy-bits",
+      avatarUrl: "https://avatars.githubusercontent.com/u/9919?v=4",
+      commits: 76,
     },
     {
-      login: "huozhi",
-      avatarUrl: "https://github.com/huozhi.png",
-      commits: 83,
+      login: "tiny-atelier",
+      avatarUrl: "https://avatars.githubusercontent.com/u/9919?v=4",
+      commits: 58,
     },
     {
-      login: "shuding",
-      avatarUrl: "https://github.com/shuding.png",
-      commits: 71,
+      login: "forge-friend",
+      avatarUrl: "https://avatars.githubusercontent.com/u/9919?v=4",
+      commits: 41,
     },
   ],
 };
