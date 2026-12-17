@@ -313,6 +313,7 @@ function buildResult(repoData: RepoResponse, stats: StatsData): RepoWrapped {
   const { periodStart, commitsByWeek, commitsByDay } = normalizeActivity(stats.commitActivity);
   const punchCard = normalizePunchCard(stats.punchCard);
   const { peakHour, peakWeekday } = getPeak(punchCard);
+  const totalCommits = commitsByWeek.reduce((sum, commits) => sum + commits, 0);
 
   return {
     repo: {
@@ -321,7 +322,7 @@ function buildResult(repoData: RepoResponse, stats: StatsData): RepoWrapped {
       stars: repoData.stargazers_count,
       htmlUrl: repoData.html_url,
     },
-    totalCommits: commitsByWeek.reduce((sum, commits) => sum + commits, 0),
+    totalCommits,
     commitsByWeek,
     commitsByDay,
     periodStart,
@@ -331,7 +332,7 @@ function buildResult(repoData: RepoResponse, stats: StatsData): RepoWrapped {
     punchCard,
     peakHour,
     peakWeekday,
-    persona: getPersona(punchCard, peakHour),
+    persona: totalCommits === 0 ? "Quiet Year" : getPersona(punchCard, peakHour),
     languages: roundLanguagePercentages(stats.languages),
     topContributors: stats.contributors
       .filter(

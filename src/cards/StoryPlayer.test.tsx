@@ -55,6 +55,39 @@ describe("story cards", () => {
     expect(markup).toContain("--repo-name-size:");
   });
 
+  it("renders a 52-bar sparkline and friendly empty-period details", () => {
+    const data = {
+      ...sampleRepoWrapped,
+      totalCommits: 0,
+      commitsByWeek: Array<number>(52).fill(0),
+      commitsByDay: Array<number>(364).fill(0),
+      longestStreakDays: 0,
+      persona: "Quiet Year" as const,
+      languages: [],
+      topContributors: [],
+      busiestMonth: { ...sampleRepoWrapped.busiestMonth, commits: 0 },
+      busiestDay: { ...sampleRepoWrapped.busiestDay, commits: 0 },
+    };
+    const markup = renderToStaticMarkup(<SummaryCard data={data} />);
+
+    expect(markup.match(/class="rw-summary-bar"/g)).toHaveLength(52);
+    expect(markup).toContain("Quiet Year");
+    expect(markup).toContain("No language data");
+    expect(markup).toContain("No contributors to show");
+    expect(markup).not.toContain("rw-summary-heatmap");
+  });
+
+  it("renders one contributor without adding empty placeholder rows", () => {
+    const data = {
+      ...sampleRepoWrapped,
+      topContributors: sampleRepoWrapped.topContributors.slice(0, 1),
+    };
+    const markup = renderToStaticMarkup(<SummaryCard data={data} />);
+
+    expect(markup.match(/class="rw-summary-contributor"/g)).toHaveLength(1);
+    expect(markup).not.toContain("No contributors to show");
+  });
+
   it("keeps the sample punch-card peak at the declared night-owl hour", () => {
     const peak = sampleRepoWrapped.punchCard.flatMap((hours, weekday) =>
       hours.map((commits, hour) => ({ commits, weekday, hour })),

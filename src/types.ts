@@ -27,7 +27,12 @@ export interface RepoWrapped {
   peakHour: number;
   /** GitHub weekday index: 0 = Sunday through 6 = Saturday. */
   peakWeekday: number;
-  persona: "Night Owl" | "Early Bird" | "9-to-5er" | "Weekend Warrior";
+  persona:
+    | "Night Owl"
+    | "Early Bird"
+    | "9-to-5er"
+    | "Weekend Warrior"
+    | "Quiet Year";
   /** Integer percentages across all languages must sum to 100. */
   languages: Array<{
     name: string;

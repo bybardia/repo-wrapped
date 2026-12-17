@@ -351,6 +351,10 @@ const PERSONA_COPY: Record<
     subtitle: "Weekends are your creative playground.",
     footer: "You save the big ideas for your own time.",
   },
+  "Quiet Year": {
+    subtitle: "A quiet stretch gives the next idea room to grow.",
+    footer: "Whenever you’re ready, the next chapter starts here.",
+  },
 };
 
 function PersonaCard({ data }: StoryCardProps) {
@@ -403,28 +407,32 @@ function LanguagesCard({ data }: StoryCardProps) {
       <p className="rw-kicker">Your code, in color</p>
       <h2 className="rw-title">Fluent in making.</h2>
       <div className="rw-language-list">
-        {data.languages.map((language, index) => (
-          <div className="rw-language" key={language.name}>
-            <div className="rw-language-label">
-              <strong>{language.name}</strong>
-              <span>{language.percent}%</span>
+        {data.languages.length > 0 ? (
+          data.languages.map((language, index) => (
+            <div className="rw-language" key={language.name}>
+              <div className="rw-language-label">
+                <strong>{language.name}</strong>
+                <span>{language.percent}%</span>
+              </div>
+              <div
+                className="rw-language-track"
+                role="img"
+                aria-label={`${language.name}: ${language.percent}%`}
+              >
+                <span
+                  style={
+                    {
+                      "--bar-percent": `${language.percent}%`,
+                      "--language-delay": `${index * 120 + 180}ms`,
+                    } as CSSProperties
+                  }
+                />
+              </div>
             </div>
-            <div
-              className="rw-language-track"
-              role="img"
-              aria-label={`${language.name}: ${language.percent}%`}
-            >
-              <span
-                style={
-                  {
-                    "--bar-percent": `${language.percent}%`,
-                    "--language-delay": `${index * 120 + 180}ms`,
-                  } as CSSProperties
-                }
-              />
-            </div>
-          </div>
-        ))}
+          ))
+        ) : (
+          <p className="rw-empty-state">No language data available yet.</p>
+        )}
       </div>
       <p className="rw-supporting">One repo. Many ways to build.</p>
     </div>
@@ -437,37 +445,39 @@ function ContributorsCard({ data }: StoryCardProps) {
       <p className="rw-kicker">Better, together</p>
       <h2 className="rw-title">The people behind it.</h2>
       <div className="rw-contributor-list">
-        {data.topContributors.map((contributor, index) => (
-          <div
-            className="rw-contributor"
-            key={contributor.login}
-            style={{ "--contributor-delay": `${index * 95 + 100}ms` } as CSSProperties}
-          >
-            <img
-              alt=""
-              className="rw-avatar"
-              src={contributor.avatarUrl}
-              loading="lazy"
-            />
-            <div className="rw-contributor-info">
-              <strong>{contributor.login}</strong>
-              <span>{contributor.commits.toLocaleString()} commits</span>
+        {data.topContributors.length > 0 ? (
+          data.topContributors.map((contributor, index) => (
+            <div
+              className="rw-contributor"
+              key={contributor.login}
+              style={{ "--contributor-delay": `${index * 95 + 100}ms` } as CSSProperties}
+            >
+              <img
+                alt=""
+                className="rw-avatar"
+                src={contributor.avatarUrl}
+                loading="lazy"
+              />
+              <div className="rw-contributor-info">
+                <strong>{contributor.login}</strong>
+                <span>{contributor.commits.toLocaleString()} commits</span>
+              </div>
+              <span className="rw-contributor-rank">
+                {String(index + 1).padStart(2, "0")}
+              </span>
             </div>
-            <span className="rw-contributor-rank">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-          </div>
-        ))}
+          ))
+        ) : (
+          <p className="rw-empty-state">No contributors to show for this period.</p>
+        )}
       </div>
     </div>
   );
 }
 
 export function SummaryCard({ data }: StoryCardProps) {
-  const weeks = getHeatmapWeeks(data);
-  const peak = Math.max(1, ...data.commitsByDay);
+  const peakWeek = Math.max(1, ...data.commitsByWeek);
   const { month, year } = getBusiestMonthParts(data);
-  const weekRows = [weeks.slice(0, 26), weeks.slice(26, 52)];
 
   return (
     <article
@@ -503,37 +513,45 @@ export function SummaryCard({ data }: StoryCardProps) {
       </div>
       <div className="rw-summary-languages">
         <strong>Languages</strong>
-        {data.languages.slice(0, 4).map((language) => (
-          <span key={language.name}>{language.name} {language.percent}%</span>
-        ))}
+        {data.languages.length > 0 ? (
+          data.languages.slice(0, 4).map((language) => (
+            <span key={language.name}>{language.name} {language.percent}%</span>
+          ))
+        ) : (
+          <span>No language data</span>
+        )}
       </div>
       <section className="rw-summary-contributors" aria-label="Top contributors">
         <h3>Top contributors</h3>
-        {data.topContributors.slice(0, 3).map((contributor) => (
-          <div className="rw-summary-contributor" key={contributor.login}>
-            <img alt="" src={contributor.avatarUrl} />
-            <strong>{contributor.login}</strong>
-            <span>{contributor.commits.toLocaleString()} commits</span>
-          </div>
-        ))}
+        {data.topContributors.length > 0 ? (
+          data.topContributors.slice(0, 3).map((contributor) => (
+            <div className="rw-summary-contributor" key={contributor.login}>
+              <img alt="" src={contributor.avatarUrl} />
+              <strong>{contributor.login}</strong>
+              <span>{contributor.commits.toLocaleString()} commits</span>
+            </div>
+          ))
+        ) : (
+          <p className="rw-empty-state">No contributors to show</p>
+        )}
       </section>
       <div className="rw-summary-activity">
         <p>52 weeks of making</p>
-        <div className="rw-summary-heatmap" aria-hidden="true">
-          {weekRows.map((row, rowIndex) => (
-            <div className="rw-summary-heatmap-row" key={`summary-row-${rowIndex}`}>
-              {row.map((week) => (
-                <div className="rw-summary-week" key={week.weekStart}>
-                  {week.days.map((commits, day) => (
-                    <i
-                      className="rw-summary-cell"
-                      data-level={Math.min(4, Math.ceil((commits / peak) * 4))}
-                      key={day}
-                    />
-                  ))}
-                </div>
-              ))}
-            </div>
+        <div
+          className="rw-summary-sparkline"
+          role="img"
+          aria-label="Commit activity across 52 weeks"
+        >
+          {data.commitsByWeek.map((commits, index) => (
+            <span
+              className="rw-summary-bar"
+              key={`week-${index}`}
+              style={
+                {
+                  "--bar-height": `${Math.max(4, (commits / peakWeek) * 100)}%`,
+                } as CSSProperties
+              }
+            />
           ))}
         </div>
       </div>

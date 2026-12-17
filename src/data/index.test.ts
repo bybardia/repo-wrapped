@@ -130,6 +130,49 @@ describe("loadRepoWrapped", () => {
     ]);
   });
 
+  it("normalizes an empty period without assigning a commit persona", async () => {
+    vi.stubGlobal(
+      "fetch",
+      apiFetch({
+        "/stats/commit_activity": () => response([]),
+        "/stats/punch_card": () => response([[1, 22, 10]]),
+        "/stats/contributors": () => response([]),
+        "/languages": () => response({}),
+      }),
+    );
+
+    const result = await loadRepoWrapped("octo/project");
+
+    expect(result.totalCommits).toBe(0);
+    expect(result.commitsByWeek).toEqual(Array<number>(52).fill(0));
+    expect(result.longestStreakDays).toBe(0);
+    expect(result.persona).toBe("Quiet Year");
+    expect(result.languages).toEqual([]);
+    expect(result.topContributors).toEqual([]);
+  });
+
+  it("keeps a repository with one active contributor", async () => {
+    vi.stubGlobal(
+      "fetch",
+      apiFetch({
+        "/stats/contributors": () =>
+          response([
+            {
+              author: { login: "solo", avatar_url: "https://avatars.test/solo" },
+              total: 2,
+              weeks: [{ w: firstWeek, c: 2 }],
+            },
+          ]),
+      }),
+    );
+
+    const result = await loadRepoWrapped("octo/project");
+
+    expect(result.topContributors).toEqual([
+      { login: "solo", avatarUrl: "https://avatars.test/solo", commits: 2 },
+    ]);
+  });
+
   it("classifies morning and weekend personas using the punch card", async () => {
     const morningFetch = apiFetch({
       "/stats/punch_card": () =>
