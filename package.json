@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "preview:cards": "vite --open /dev/preview.html",
     "build": "tsc -b && vite build",
     "test": "vitest run"
   },

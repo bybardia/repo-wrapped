@@ -1,8 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { sampleRepoWrapped } from "../fixtures/sample";
-import "../style.css";
-import { StoryPlayer } from "./StoryPlayer";
+import { sampleRepoWrapped } from "../src/fixtures/sample";
+import "../src/style.css";
+import { StoryPlayer } from "../src/cards/StoryPlayer";
 
 const rootElement = document.getElementById("root");
 const previewData = new URLSearchParams(location.search).has("long-name")

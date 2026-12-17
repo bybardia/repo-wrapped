@@ -1,28 +1,41 @@
 # Repo Wrapped
 
-Repo Wrapped turns a public GitHub repository's last 12 months into a
-Spotify-Wrapped-style story: a year of commit rhythms, milestones, languages,
-and contributors. This Vite + React + TypeScript starter has no backend; the
-repository data loader is an intentionally unimplemented contract, and the app
-currently renders a local sample fixture.
+Turn a public GitHub repository's activity into a shareable, nine-card story.
 
-The shared contract covers 52 weeks and 364 daily counts, ordered oldest first.
-`periodStart` is the ISO date of the Sunday starting that period. Weekday indexes
-follow GitHub's convention (`0` Sunday through `6` Saturday), and language
-percentages are integers that sum to 100. The sample repository and contributors
-are fictional.
+## Live demo
 
-## Team ownership
+[Try Repo Wrapped](https://bybardia.github.io/repo-wrapped/)
 
-- `src/data/` — Session A: GitHub data loading and aggregation
-- `src/cards/` — Session B: story cards and visualizations
-- `src/share/` and deployment — Session C: sharing and deployment
+![Repo Wrapped](docs/preview.png)
+
+## How it works
+
+Paste a public repository URL. Repo Wrapped reads GitHub's public stats API in
+your browser, plays a nine-card story, and exports a shareable card. There is no
+backend or token, and nothing is stored except a session cache.
+
+## Limits
+
+Repo Wrapped uses GitHub's unauthenticated API, which allows about 60 requests
+per hour per IP (a scan uses about five). GitHub may need a minute to compute
+statistics for a repository for the first time. Times shown in the persona card
+are reported by GitHub.
+
+## Built with GitHub Copilot Fusion in the GitHub Copilot app
+
+The project was scaffolded first, then built with three parallel agent sessions
+for data, cards, and sharing/deployment, followed by an integration session.
+
+## Tech stack
+
+Vite, React, TypeScript, Vitest, and html-to-image.
 
 ## Development
 
 ```sh
 npm install
 npm run dev
+npm run preview:cards
 npm test
 npm run build
 ```
