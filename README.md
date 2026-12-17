@@ -6,7 +6,7 @@ Turn a public GitHub repository's activity into a shareable, nine-card story.
 
 [Try Repo Wrapped](https://bybardia.github.io/repo-wrapped/)
 
-![Repo Wrapped](docs/preview.png)
+<img src="docs/preview.png" alt="Repo Wrapped summary card" width="320">
 
 ## How it works
 
