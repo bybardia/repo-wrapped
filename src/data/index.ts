@@ -2,9 +2,9 @@ import type { RepoWrapped } from "../types";
 
 const API_ROOT = "https://api.github.com";
 const CACHE_PREFIX = "repo-wrapped:";
-const MAX_REQUESTS_PER_SCAN = 8;
+const MAX_REQUESTS_PER_SCAN = 16;
 const MAX_STATS_RETRIES = 4;
-const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000];
+const RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 12_000];
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
 type RepoResponse = {
@@ -29,6 +29,10 @@ type Contributor = {
     avatar_url: string;
   } | null;
   total: number;
+  weeks: Array<{
+    w: number;
+    c: number;
+  }>;
 };
 
 type LanguageBytes = Record<string, number>;
@@ -112,6 +116,10 @@ function apiError(response: Response) {
     );
   }
 
+  if (response.status === 403 && response.headers.get("x-ratelimit-remaining") !== "0") {
+    return new Error("GitHub denied access to this repository.");
+  }
+
   if (response.status === 403 || response.status === 429) {
     const reset = response.headers.get("x-ratelimit-reset");
     const resetSeconds = reset === null ? Number.NaN : Number(reset);
@@ -170,21 +178,27 @@ function normalizeActivity(activity: CommitActivityWeek[]) {
 }
 
 function getBusiestMonth(periodStart: string, commitsByDay: number[]) {
-  const byMonth = new Map<string, number>();
+  const byMonth = new Map<string, { name: string; commits: number }>();
+  const monthFormatter = new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
   for (let index = 0; index < commitsByDay.length; index += 1) {
     const date = new Date(new Date(`${periodStart}T00:00:00Z`).valueOf() + index * DAY_MS);
-    const name = new Intl.DateTimeFormat("en-US", {
-      month: "long",
-      timeZone: "UTC",
-    }).format(date);
-    byMonth.set(name, (byMonth.get(name) ?? 0) + commitsByDay[index]);
+    const key = `${date.getUTCFullYear()}-${date.getUTCMonth()}`;
+    const existing = byMonth.get(key);
+    byMonth.set(key, {
+      name: monthFormatter.format(date),
+      commits: (existing?.commits ?? 0) + commitsByDay[index],
+    });
   }
 
   let busiest: { name: string; commits: number } | undefined;
-  for (const [name, commits] of byMonth) {
-    if (!busiest || commits > busiest.commits) busiest = { name, commits };
+  for (const month of byMonth.values()) {
+    if (!busiest || month.commits > busiest.commits) busiest = month;
   }
-  return busiest ?? { name: "January", commits: 0 };
+  return busiest ?? { name: "January 1970", commits: 0 };
 }
 
 function getBusiestDay(periodStart: string, commitsByDay: number[]) {
@@ -220,23 +234,18 @@ function normalizePunchCard(entries: PunchCardEntry[]) {
   return punchCard;
 }
 
-function getPersona(punchCard: number[][]): RepoWrapped["persona"] {
+function getPersona(
+  punchCard: number[][],
+  peakHour: number,
+): RepoWrapped["persona"] {
   const total = punchCard.flat().reduce((sum, commits) => sum + commits, 0);
   if (total === 0) return "9-to-5er";
+  if (peakHour >= 22 || peakHour <= 4) return "Night Owl";
+  if (peakHour >= 5 && peakHour <= 9) return "Early Bird";
 
-  const nightCommits = punchCard.reduce(
-    (sum, day) => sum + day[22] + day[23] + day[0] + day[1] + day[2] + day[3] + day[4],
-    0,
-  );
-  const morningCommits = punchCard.reduce(
-    (sum, day) => sum + day[5] + day[6] + day[7] + day[8] + day[9],
-    0,
-  );
   const weekendCommits = punchCard[0].reduce((sum, count) => sum + count, 0) +
     punchCard[6].reduce((sum, count) => sum + count, 0);
 
-  if (nightCommits > total / 2) return "Night Owl";
-  if (morningCommits > total / 2) return "Early Bird";
   if (weekendCommits / total > 0.35) return "Weekend Warrior";
   return "9-to-5er";
 }
@@ -291,10 +300,16 @@ function getPeak(punchCard: number[][]) {
   return { peakHour, peakWeekday };
 }
 
-function buildResult(
-  repoData: RepoResponse,
-  stats: StatsData,
-): RepoWrapped {
+function contributorCommitsInPeriod(contributor: Contributor, periodStart: string) {
+  const start = Date.parse(`${periodStart}T00:00:00Z`) / 1_000;
+  const end = start + 52 * 7 * 24 * 60 * 60;
+  return contributor.weeks.reduce(
+    (total, week) => total + (week.w >= start && week.w < end ? week.c : 0),
+    0,
+  );
+}
+
+function buildResult(repoData: RepoResponse, stats: StatsData): RepoWrapped {
   const { periodStart, commitsByWeek, commitsByDay } = normalizeActivity(stats.commitActivity);
   const punchCard = normalizePunchCard(stats.punchCard);
   const { peakHour, peakWeekday } = getPeak(punchCard);
@@ -316,30 +331,36 @@ function buildResult(
     punchCard,
     peakHour,
     peakWeekday,
-    persona: getPersona(punchCard),
+    persona: getPersona(punchCard, peakHour),
     languages: roundLanguagePercentages(stats.languages),
-      topContributors: stats.contributors
-        .filter(
-          (
-            contributor,
-          ): contributor is Contributor & {
-            author: NonNullable<Contributor["author"]>;
-          } => contributor.author !== null,
-        )
-      .sort((left, right) => right.total - left.total)
+    topContributors: stats.contributors
+      .filter(
+        (
+          contributor,
+        ): contributor is Contributor & {
+          author: NonNullable<Contributor["author"]>;
+        } => contributor.author !== null,
+      )
+      .map((contributor) => ({
+        login: contributor.author.login,
+        avatarUrl: contributor.author.avatar_url,
+        commits: contributorCommitsInPeriod(contributor, periodStart),
+      }))
+      .filter((contributor) => contributor.commits > 0)
+      .sort((left, right) => right.commits - left.commits)
       .slice(0, 5)
-      .map(({ author, total }) => ({
-          login: author.login,
-          avatarUrl: author.avatar_url,
-        commits: total,
-      })),
+      .map(({ login, avatarUrl, commits }) => ({ login, avatarUrl, commits })),
   };
 }
 
 export async function loadRepoWrapped(
   ownerOrInput: string,
-  repo?: string,
+  repoOrOnStatus?: string | ((message: string) => void),
+  onStatus?: (message: string) => void,
 ): Promise<RepoWrapped> {
+  const repo = typeof repoOrOnStatus === "string" ? repoOrOnStatus : undefined;
+  const statusCallback =
+    typeof repoOrOnStatus === "function" ? repoOrOnStatus : onStatus;
   const parsed = parseRepositoryInput(ownerOrInput, repo);
   const cacheKey = `${CACHE_PREFIX}${parsed.owner.toLowerCase()}/${parsed.repo.toLowerCase()}`;
   const storage = cacheStorage();
@@ -361,13 +382,16 @@ export async function loadRepoWrapped(
     throw new Error("This repository is private. Only public repositories can be wrapped.");
   }
 
-  const stats = await fetchStatsForRepo(encodedRepo);
+  const stats = await fetchStatsForRepo(encodedRepo, statusCallback);
   const result = buildResult(repoData, stats);
   storage?.setItem(cacheKey, JSON.stringify(result));
   return result;
 }
 
-async function fetchStatsForRepo(encodedRepo: string): Promise<StatsData> {
+async function fetchStatsForRepo(
+  encodedRepo: string,
+  onStatus?: (message: string) => void,
+): Promise<StatsData> {
   const statsEndpoints = [
     "stats/commit_activity",
     "stats/punch_card",
@@ -402,6 +426,7 @@ async function fetchStatsForRepo(encodedRepo: string): Promise<StatsData> {
     if (retryBatch.length === 0) break;
 
     const retryIndex = Math.max(...retryBatch.map((endpoint) => attempts.get(endpoint) ?? 0));
+    onStatus?.("GitHub is crunching the stats…");
     await wait(RETRY_DELAYS_MS[retryIndex]);
     for (const endpoint of retryBatch) {
       attempts.set(endpoint, (attempts.get(endpoint) ?? 0) + 1);

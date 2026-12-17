@@ -3,6 +3,7 @@ import { loadRepoWrapped } from "./index";
 
 const apiRoot = "https://api.github.com/repos/octo/project";
 const firstWeek = Date.UTC(2025, 0, 5) / 1_000;
+const weekSeconds = 7 * 24 * 60 * 60;
 
 function makeActivity() {
   const weeks = Array.from({ length: 52 }, (_, index) => ({
@@ -23,6 +24,32 @@ function makeActivity() {
 
 function makePunchCard(entries: number[][] = [[1, 22, 6], [2, 3, 4]]) {
   return entries;
+}
+
+function makeContributors() {
+  return [
+    {
+      author: { login: "octo", avatar_url: "https://avatars.test/octo" },
+      total: 999,
+      weeks: [
+        { w: firstWeek - weekSeconds, c: 90 },
+        { w: firstWeek, c: 2 },
+        { w: firstWeek + 51 * weekSeconds, c: 5 },
+        { w: firstWeek + 52 * weekSeconds, c: 100 },
+      ],
+    },
+    {
+      author: { login: "old-contributor", avatar_url: "https://avatars.test/old" },
+      total: 100,
+      weeks: [{ w: firstWeek - weekSeconds, c: 100 }],
+    },
+    {
+      author: { login: "active-top", avatar_url: "https://avatars.test/active-top" },
+      total: 1,
+      weeks: [{ w: firstWeek, c: 8 }],
+    },
+    { author: null, total: 99, weeks: [{ w: firstWeek, c: 99 }] },
+  ];
 }
 
 function response(data: unknown, status = 200, headers?: Record<string, string>) {
@@ -50,12 +77,7 @@ function apiFetch(overrides: Record<string, () => Response | Promise<Response>> 
     }
     if (url.endsWith("/stats/commit_activity")) return response(makeActivity());
     if (url.endsWith("/stats/punch_card")) return response(makePunchCard());
-    if (url.endsWith("/stats/contributors")) {
-      return response([
-        { author: { login: "octo", avatar_url: "https://avatars.test/octo" }, total: 12 },
-        { author: null, total: 99 },
-      ]);
-    }
+    if (url.endsWith("/stats/contributors")) return response(makeContributors());
     if (url.endsWith("/languages")) return response({ TypeScript: 2, JavaScript: 1, CSS: 1 });
     throw new Error(`Unexpected request: ${url}`);
   });
@@ -86,7 +108,7 @@ describe("loadRepoWrapped", () => {
     expect(result.commitsByDay).toHaveLength(364);
     expect(result.commitsByDay.slice(0, 7)).toEqual([1, 1, 0, 0, 0, 0, 1]);
     expect(result.periodStart).toBe("2025-01-05");
-    expect(result.busiestMonth).toEqual({ name: "January", commits: 9 });
+    expect(result.busiestMonth).toEqual({ name: "January 2025", commits: 9 });
     expect(result.busiestDay).toEqual({ date: "2025-01-14", commits: 3 });
     expect(result.longestStreakDays).toBe(4);
     expect(result.punchCard[1][22]).toBe(6);
@@ -103,7 +125,8 @@ describe("loadRepoWrapped", () => {
       100,
     );
     expect(result.topContributors).toEqual([
-      { login: "octo", avatarUrl: "https://avatars.test/octo", commits: 12 },
+      { login: "active-top", avatarUrl: "https://avatars.test/active-top", commits: 8 },
+      { login: "octo", avatarUrl: "https://avatars.test/octo", commits: 7 },
     ]);
   });
 
@@ -141,6 +164,37 @@ describe("loadRepoWrapped", () => {
       }),
     );
     expect((await loadRepoWrapped("octo/project")).persona).toBe("9-to-5er");
+
+    vi.stubGlobal(
+      "fetch",
+      apiFetch({
+        "/stats/punch_card": () =>
+          response([
+            [1, 22, 15],
+            [1, 23, 15],
+            [1, 0, 15],
+            [1, 1, 15],
+            [2, 12, 20],
+          ]),
+      }),
+    );
+    expect((await loadRepoWrapped("octo/project")).persona).toBe("9-to-5er");
+  });
+
+  it("includes the year in the busiest month", async () => {
+    const activity = makeActivity();
+    activity[51].days[0] = 10;
+    activity[51].total = 10;
+    vi.stubGlobal(
+      "fetch",
+      apiFetch({
+        "/stats/commit_activity": () => response(activity),
+      }),
+    );
+
+    const result = await loadRepoWrapped("octo/project");
+
+    expect(result.busiestMonth).toEqual({ name: "December 2025", commits: 10 });
   });
 
   it("parses owner/repo inputs and caches the result per repository", async () => {
@@ -196,10 +250,28 @@ describe("loadRepoWrapped", () => {
     const reset = "1893456000";
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(response({}, 403, { "x-ratelimit-reset": reset })),
+      vi.fn().mockResolvedValue(
+        response({}, 403, {
+          "x-ratelimit-remaining": "0",
+          "x-ratelimit-reset": reset,
+        }),
+      ),
     );
     await expect(loadRepoWrapped("octo/project")).rejects.toThrow(
       `GitHub rate limit exceeded. Try again after ${new Date(Number(reset) * 1_000).toISOString()}.`,
+    );
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        response({}, 403, {
+          "x-ratelimit-remaining": "12",
+          "x-ratelimit-reset": reset,
+        }),
+      ),
+    );
+    await expect(loadRepoWrapped("octo/project")).rejects.toThrow(
+      "GitHub denied access to this repository.",
     );
 
     vi.stubGlobal(
@@ -213,27 +285,47 @@ describe("loadRepoWrapped", () => {
     );
   });
 
-  it("retries a 202 stats response with the required backoff", async () => {
+  it("retries three 202 stats endpoints twice with backoff and status updates", async () => {
     vi.useFakeTimers();
-    let attempts = 0;
+    const attempts = new Map<string, number>();
+    const endpoints = [
+      "/stats/commit_activity",
+      "/stats/punch_card",
+      "/stats/contributors",
+    ];
+    const status = vi.fn();
+    const mockFetch = apiFetch(
+      Object.fromEntries(
+        endpoints.map((endpoint) => [
+          endpoint,
+          () => {
+            const attempt = (attempts.get(endpoint) ?? 0) + 1;
+            attempts.set(endpoint, attempt);
+            if (attempt <= 2) return response(null, 202);
+            if (endpoint.endsWith("commit_activity")) return response(makeActivity());
+            if (endpoint.endsWith("punch_card")) return response(makePunchCard());
+            return response(makeContributors());
+          },
+        ]),
+      ),
+    );
     vi.stubGlobal(
       "fetch",
-      apiFetch({
-        "/stats/commit_activity": () => {
-          attempts += 1;
-          return attempts === 1 ? response(null, 202) : response(makeActivity());
-        },
-      }),
+      mockFetch,
     );
 
-    const resultPromise = loadRepoWrapped("octo/project");
-    await vi.advanceTimersByTimeAsync(1_000);
+    const resultPromise = loadRepoWrapped("octo/project", status);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(status).toHaveBeenCalledWith("GitHub is crunching the stats…");
+    expect(mockFetch).toHaveBeenCalledTimes(8);
+    await vi.advanceTimersByTimeAsync(4_000);
     const result = await resultPromise;
     expect(result.totalCommits).toBe(9);
-    expect(attempts).toBe(2);
+    expect([...attempts.values()]).toEqual([3, 3, 3]);
+    expect(status).toHaveBeenCalledTimes(2);
   });
 
-  it("never exceeds eight API requests while stats are pending", async () => {
+  it("never exceeds sixteen API requests while stats are pending", async () => {
     vi.useFakeTimers();
     const mockFetch = apiFetch({
       "/stats/commit_activity": () => response(null, 202),
@@ -247,8 +339,8 @@ describe("loadRepoWrapped", () => {
     const rejection = expect(resultPromise).rejects.toThrow(
       "GitHub is still crunching this repo, try again in a minute",
     );
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(14_000);
     await rejection;
-    expect(mockFetch).toHaveBeenCalledTimes(8);
+    expect(mockFetch).toHaveBeenCalledTimes(16);
   });
 });
