@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { toPng } from "html-to-image";
 import { composeLandscapeImage } from "./landscape-composition";
+import { createVerticalCardPng } from "./card-export";
 import { createRepoShareUrl, isValidRepoFullName } from "./share-url";
 import "./share-bar.css";
 
@@ -75,9 +75,7 @@ export function ShareBar({ target, repoFullName }: ShareBarProps) {
         throw new Error("The card has no visible height.");
       }
 
-      const verticalImage = await toPng(target, {
-        pixelRatio: 1920 / target.offsetHeight,
-      });
+      const verticalImage = await createVerticalCardPng(target);
       const landscapeImage = await composeLandscapeImage(verticalImage);
       const fileBase = repoFullName.replace(/[^A-Za-z0-9-]+/g, "-");
       downloadPng(verticalImage, `${fileBase}-1080x1920.png`);
