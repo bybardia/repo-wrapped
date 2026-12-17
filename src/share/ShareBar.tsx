@@ -1,12 +1,8 @@
 import { useState } from "react";
 import { toPng } from "html-to-image";
+import { composeLandscapeImage } from "./landscape-composition";
 import { createRepoShareUrl, isValidRepoFullName } from "./share-url";
 import "./share-bar.css";
-
-const cardSizes = [
-  { width: 1080, height: 1920 },
-  { width: 1200, height: 675 },
-] as const;
 
 export type ShareBarProps = {
   target: HTMLElement | null;
@@ -75,22 +71,17 @@ export function ShareBar({ target, repoFullName }: ShareBarProps) {
     setMessage("");
     try {
       await prepareAvatarImages(target);
-      const images = await Promise.all(
-        cardSizes.map(({ width, height }) =>
-          toPng(target, {
-            width,
-            height,
-            canvasWidth: width,
-            canvasHeight: height,
-            cacheBust: true,
-          }),
-        ),
-      );
-      const fileBase = repoFullName.replace(/[^A-Za-z0-9-]+/g, "-");
-      images.forEach((image, index) => {
-        const { width, height } = cardSizes[index];
-        downloadPng(image, `${fileBase}-${width}x${height}.png`);
+      if (target.offsetHeight <= 0) {
+        throw new Error("The card has no visible height.");
+      }
+
+      const verticalImage = await toPng(target, {
+        pixelRatio: 1920 / target.offsetHeight,
       });
+      const landscapeImage = await composeLandscapeImage(verticalImage);
+      const fileBase = repoFullName.replace(/[^A-Za-z0-9-]+/g, "-");
+      downloadPng(verticalImage, `${fileBase}-1080x1920.png`);
+      downloadPng(landscapeImage, `${fileBase}-1200x675.png`);
       setMessage("Your share images are ready.");
     } catch {
       setMessage("Couldn't create the images. Check your connection and try again.");
@@ -102,7 +93,7 @@ export function ShareBar({ target, repoFullName }: ShareBarProps) {
   function handleShareOnX() {
     if (!canShare) return;
 
-    const intentUrl = new URL("https://twitter.com/intent/tweet");
+    const intentUrl = new URL("https://x.com/intent/post");
     intentUrl.searchParams.set("text", "My repo's year, wrapped 🎁");
     intentUrl.searchParams.set("url", createRepoShareUrl(repoFullName));
     window.open(intentUrl.toString(), "_blank", "noopener,noreferrer");
