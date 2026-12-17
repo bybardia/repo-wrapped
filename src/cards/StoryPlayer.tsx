@@ -43,13 +43,20 @@ function useReducedMotion() {
 
 function IntroCard({ data }: StoryCardProps) {
   const [owner, name] = data.repo.fullName.split("/");
+  const repoName = name ?? data.repo.fullName;
 
   return (
     <div className="rw-card-content rw-intro">
       <p className="rw-kicker">A year in open source</p>
       <p className="rw-intro-owner">{owner}</p>
-      <h1 className="rw-repo-name" aria-label={name ?? data.repo.fullName}>
-        {(name ?? data.repo.fullName).split("").map((letter, index) => (
+      <h1
+        className="rw-repo-name"
+        aria-label={repoName}
+        style={{
+          "--repo-name-size": `${Math.min(15, 200 / repoName.length)}cqi`,
+        } as CSSProperties}
+      >
+        {repoName.split("").map((letter, index) => (
           <span
             aria-hidden="true"
             className="rw-letter"
@@ -110,73 +117,124 @@ function getHeatmapWeeks(data: RepoWrapped) {
 
   return data.commitsByWeek.map((commits, week) => {
     const weekStart = new Date(start.valueOf() + week * 7 * 86400000);
-    const previousWeekStart =
-      week === 0
-        ? null
-        : new Date(start.valueOf() + (week - 1) * 7 * 86400000);
-    const month =
-      week === 0 || weekStart.getUTCMonth() !== previousWeekStart?.getUTCMonth()
-        ? new Intl.DateTimeFormat("en", {
-            month: "short",
-            timeZone: "UTC",
-          }).format(weekStart)
-        : "";
 
     return {
       commits,
-      month,
       days: data.commitsByDay.slice(week * 7, week * 7 + 7),
       weekStart: weekStart.toISOString().slice(0, 10),
     };
   });
 }
 
+function getHeatmapMonths(periodStart: string) {
+  const start = new Date(`${periodStart}T00:00:00Z`);
+  const end = new Date(start.valueOf() + 363 * 86400000);
+  const labels: Array<{ name: string; weekIndex: number }> = [];
+  let month = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+
+  while (month <= end) {
+    labels.push({
+      name: new Intl.DateTimeFormat("en", {
+        month: "short",
+        timeZone: "UTC",
+      }).format(month),
+      weekIndex: Math.max(
+        0,
+        Math.floor((month.valueOf() - start.valueOf()) / (7 * 86400000)),
+      ),
+    });
+    month = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1));
+  }
+
+  for (const weekIndex of [0, 26]) {
+    const weekStart = new Date(start.valueOf() + weekIndex * 7 * 86400000);
+    const name = new Intl.DateTimeFormat("en", {
+      month: "short",
+      timeZone: "UTC",
+    }).format(weekStart);
+    if (!labels.some((label) => label.weekIndex === weekIndex)) {
+      labels.push({ name, weekIndex });
+    }
+  }
+
+  return labels.sort((first, second) => first.weekIndex - second.weekIndex);
+}
+
+function formatStoryDate(date: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
 function CommitHeatmapCard({ data }: StoryCardProps) {
   const weeks = getHeatmapWeeks(data);
+  const months = getHeatmapMonths(data.periodStart);
   const peak = Math.max(1, ...data.commitsByDay);
   const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const weekRows = [weeks.slice(0, 26), weeks.slice(26, 52)];
 
   return (
     <div className="rw-card-content rw-heatmap">
       <p className="rw-kicker">52 weeks of showing up</p>
       <h2 className="rw-title">A year in little squares.</h2>
-      <div className="rw-months" aria-hidden="true">
-        {weeks.map((week, index) => (
-          <span
-            className="rw-month"
-            key={week.weekStart}
-            style={{ "--month-offset": `${(index / 52) * 100}%` } as CSSProperties}
-          >
-            {week.month}
-          </span>
-        ))}
-      </div>
-      <div className="rw-heatmap-grid" role="img" aria-label="Commit activity by day">
-        {weeks.map((week, weekIndex) => (
-          <div
-            className="rw-heatmap-week"
-            key={week.weekStart}
-            style={{ "--week-delay": `${weekIndex * 22}ms` } as CSSProperties}
-          >
-            {week.days.map((commits, weekday) => {
-              const date = new Date(
-                new Date(`${week.weekStart}T00:00:00Z`).valueOf() +
-                  weekday * 86400000,
-              )
-                .toISOString()
-                .slice(0, 10);
-              return (
-              <span
-                aria-label={`${date}, ${weekdayNames[weekday]}: ${commits} commits`}
-                className="rw-heatmap-cell"
-                data-level={Math.min(4, Math.ceil((commits / peak) * 4))}
-                key={date}
-                title={`${commits} commits`}
-              />
-              );
-            })}
-          </div>
-        ))}
+      <div className="rw-heatmap-rows" role="img" aria-label="Commit activity by day">
+        {weekRows.map((row, rowIndex) => {
+          const firstWeek = rowIndex * 26;
+          const rowMonths = months.filter(
+            ({ weekIndex }) =>
+              weekIndex >= firstWeek && weekIndex < firstWeek + row.length,
+          );
+          return (
+            <div className="rw-heatmap-row" key={`row-${rowIndex}`}>
+              <div className="rw-months" aria-hidden="true">
+                {rowMonths.map(({ name: monthName, weekIndex }) => (
+                  <span
+                    className="rw-month"
+                    key={`${monthName}-${weekIndex}`}
+                    style={{
+                      "--month-offset": `${((weekIndex - firstWeek) / 26) * 100}%`,
+                      transform: weekIndex === firstWeek ? "none" : "translateX(-50%)",
+                    } as CSSProperties}
+                  >
+                    {monthName}
+                  </span>
+                ))}
+              </div>
+              <div className="rw-heatmap-grid">
+                {row.map((week, weekIndex) => (
+                  <div
+                    className="rw-heatmap-week"
+                    key={week.weekStart}
+                    style={{
+                      "--week-delay": `${(firstWeek + weekIndex) * 22}ms`,
+                    } as CSSProperties}
+                  >
+                    {week.days.map((commits, weekday) => {
+                      const date = new Date(
+                        new Date(`${week.weekStart}T00:00:00Z`).valueOf() +
+                          weekday * 86400000,
+                      )
+                        .toISOString()
+                        .slice(0, 10);
+                      return (
+                        <span
+                          aria-label={`${date}, ${weekdayNames[weekday]}: ${commits} commits`}
+                          className="rw-heatmap-cell"
+                          data-level={Math.min(4, Math.ceil((commits / peak) * 4))}
+                          key={date}
+                          title={`${commits} commits`}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </div>
       <div className="rw-heatmap-legend" aria-hidden="true">
         <span>Less</span>
@@ -189,11 +247,19 @@ function CommitHeatmapCard({ data }: StoryCardProps) {
   );
 }
 
+function getBusiestMonthParts(data: RepoWrapped) {
+  const match = data.busiestMonth.name.match(/^(.*?)(?:\s+(\d{4}))?$/);
+  return {
+    month: match?.[1].trim() || data.busiestMonth.name,
+    year:
+      match?.[2] ??
+      new Date(`${data.periodStart}T00:00:00Z`).getUTCFullYear().toString(),
+  };
+}
+
 function BusiestCard({ data }: StoryCardProps) {
-  const day = new Date(`${data.busiestDay.date}T00:00:00Z`).toLocaleDateString(
-    "en",
-    { month: "short", day: "numeric", timeZone: "UTC" },
-  );
+  const { month, year } = getBusiestMonthParts(data);
+  const day = formatStoryDate(data.busiestDay.date);
 
   return (
     <div className="rw-card-content rw-busiest">
@@ -201,7 +267,15 @@ function BusiestCard({ data }: StoryCardProps) {
       <div className="rw-milestone">
         <span className="rw-milestone-value">{data.busiestMonth.commits}</span>
         <span className="rw-milestone-label">commits in</span>
-        <strong className="rw-milestone-title">{data.busiestMonth.name}</strong>
+        <strong
+          className="rw-milestone-title"
+          style={{
+            "--month-name-size": `${Math.min(18, 220 / month.length)}cqi`,
+          } as CSSProperties}
+        >
+          {month}
+        </strong>
+        <span className="rw-milestone-year">{year}</span>
       </div>
       <div className="rw-busiest-divider" aria-hidden="true">
         <span />
@@ -257,21 +331,42 @@ function StreakCard({ data, active }: StoryCardProps & { active: boolean }) {
   );
 }
 
+const PERSONA_COPY: Record<
+  RepoWrapped["persona"],
+  { subtitle: string; footer: string }
+> = {
+  "Night Owl": {
+    subtitle: "Your best ideas come after dark.",
+    footer: "The night shift is your superpower.",
+  },
+  "Early Bird": {
+    subtitle: "You get your best work in before the day gets loud.",
+    footer: "The early push sets your day in motion.",
+  },
+  "9-to-5er": {
+    subtitle: "You build with a steady workday rhythm.",
+    footer: "Focused hours, steady progress.",
+  },
+  "Weekend Warrior": {
+    subtitle: "Weekends are your creative playground.",
+    footer: "You save the big ideas for your own time.",
+  },
+};
+
 function PersonaCard({ data }: StoryCardProps) {
   const max = Math.max(1, ...data.punchCard.flat());
   const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const copy = PERSONA_COPY[data.persona];
 
   return (
     <div className="rw-card-content rw-persona">
       <p className="rw-kicker">Your commit personality</p>
       <h2 className="rw-persona-title">You’re a {data.persona}</h2>
-      <p className="rw-supporting">
-        {data.peakHour.toString().padStart(2, "0")}:00 is your power hour.
-      </p>
+      <p className="rw-supporting">{copy.subtitle}</p>
       <div
         className="rw-punch-card"
         role="img"
-        aria-label={`${data.persona} activity by weekday and hour`}
+        aria-label={`${data.persona} activity by weekday and hour; peak hour ${data.peakHour}:00`}
       >
         {data.punchCard.map((hours, weekday) => (
           <div className="rw-punch-row" key={weekdays[weekday]}>
@@ -281,9 +376,11 @@ function PersonaCard({ data }: StoryCardProps) {
                 <i
                   aria-hidden="true"
                   className="rw-punch-dot"
+                  data-peak={hour === data.peakHour ? "true" : undefined}
                   key={hour}
                   style={{
                     "--dot-opacity": `${Math.max(14, Math.round((commits / max) * 100))}%`,
+                    "--dot-delay": `${-Math.round((commits / max) * 1000)}ms`,
                   } as CSSProperties}
                   title={`${weekdays[weekday]} ${hour}:00 · ${commits} commits`}
                 />
@@ -295,9 +392,7 @@ function PersonaCard({ data }: StoryCardProps) {
       <div className="rw-hour-labels" aria-hidden="true">
         <span>00</span><span>06</span><span>12</span><span>18</span><span>23</span>
       </div>
-      <p className="rw-supporting rw-persona-foot">
-        Every dot is a tiny late-night idea.
-      </p>
+      <p className="rw-supporting rw-persona-foot">{copy.footer}</p>
     </div>
   );
 }
@@ -369,58 +464,80 @@ function ContributorsCard({ data }: StoryCardProps) {
 }
 
 export function SummaryCard({ data }: StoryCardProps) {
+  const weeks = getHeatmapWeeks(data);
+  const peak = Math.max(1, ...data.commitsByDay);
+  const { month, year } = getBusiestMonthParts(data);
+  const weekRows = [weeks.slice(0, 26), weeks.slice(26, 52)];
+
   return (
     <article
       className="rw-summary"
       aria-label={`${data.repo.fullName} year in review`}
       style={{ "--accent": ACCENTS[8] } as CSSProperties}
     >
-      <p className="rw-summary-eyebrow">A year well committed</p>
-      <h2 className="rw-summary-repo">{data.repo.fullName}</h2>
+      <header className="rw-summary-heading">
+        <p className="rw-summary-wordmark">Repo Wrapped</p>
+        <p className="rw-summary-repo">{data.repo.fullName}</p>
+      </header>
       <div className="rw-summary-total">
         <strong>{data.totalCommits.toLocaleString()}</strong>
         <span>commits</span>
       </div>
       <div className="rw-summary-stats">
         <div>
-          <strong>{data.longestStreakDays}</strong>
-          <span>day streak</span>
+          <strong>{data.longestStreakDays} days</strong>
+          <span>longest streak</span>
         </div>
         <div>
-          <strong>{data.busiestMonth.name}</strong>
-          <span>{data.busiestMonth.commits} commits</span>
+          <strong>{month}</strong>
+          <span>{year} · {data.busiestMonth.commits} commits</span>
         </div>
         <div>
           <strong>{data.persona}</strong>
           <span>commit persona</span>
         </div>
+        <div>
+          <strong>{formatStoryDate(data.busiestDay.date)}</strong>
+          <span>{data.busiestDay.commits} commits in one day</span>
+        </div>
       </div>
-      <p className="rw-summary-busiest-day">
-        Peak day <strong>{data.busiestDay.date}</strong>
-        <span>{data.busiestDay.commits} commits</span>
-      </p>
       <div className="rw-summary-languages">
+        <strong>Languages</strong>
         {data.languages.slice(0, 4).map((language) => (
           <span key={language.name}>{language.name} {language.percent}%</span>
         ))}
       </div>
-      <div className="rw-summary-contributors">
-        {data.topContributors.slice(0, 5).map((contributor) => (
-          <img
-            alt=""
-            key={contributor.login}
-            src={contributor.avatarUrl}
-            title={contributor.login}
-          />
+      <section className="rw-summary-contributors" aria-label="Top contributors">
+        <h3>Top contributors</h3>
+        {data.topContributors.slice(0, 3).map((contributor) => (
+          <div className="rw-summary-contributor" key={contributor.login}>
+            <img alt="" src={contributor.avatarUrl} />
+            <strong>{contributor.login}</strong>
+            <span>{contributor.commits.toLocaleString()} commits</span>
+          </div>
         ))}
-        <span>
-          {data.topContributors
-            .slice(0, 2)
-            .map(({ login }) => login)
-            .join(" · ")}
-        </span>
+      </section>
+      <div className="rw-summary-activity">
+        <p>52 weeks of making</p>
+        <div className="rw-summary-heatmap" aria-hidden="true">
+          {weekRows.map((row, rowIndex) => (
+            <div className="rw-summary-heatmap-row" key={`summary-row-${rowIndex}`}>
+              {row.map((week) => (
+                <div className="rw-summary-week" key={week.weekStart}>
+                  {week.days.map((commits, day) => (
+                    <i
+                      className="rw-summary-cell"
+                      data-level={Math.min(4, Math.ceil((commits / peak) * 4))}
+                      key={day}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
-      <span className="rw-summary-mark" aria-hidden="true">RW / 52</span>
+      <p className="rw-summary-url">bybardia.github.io/repo-wrapped</p>
     </article>
   );
 }

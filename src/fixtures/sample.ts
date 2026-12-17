@@ -14,12 +14,9 @@ const punchCard = Array.from({ length: 7 }, (_, weekday) =>
   Array.from({ length: 24 }, (_, hour) => {
     const workHours = hour >= 9 && hour <= 17;
     const eveningPeak = hour >= 20 && hour <= 23;
-    const weekdayWeight = weekday >= 1 && weekday <= 5 ? 2 : 1;
-    return Math.max(
-      0,
-      (workHours ? 5 : eveningPeak ? 3 : 1) * weekdayWeight -
-        ((hour + weekday) % 4),
-    );
+    const weekdayWeight = weekday === 5 ? 2 : 1;
+    const hourWeight = eveningPeak ? 11 - Math.abs(hour - 22) * 2 : workHours ? 2 : 1;
+    return Math.max(0, hourWeight * weekdayWeight - ((hour + weekday) % 2));
   }),
 );
 

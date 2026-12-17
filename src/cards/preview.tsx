@@ -5,6 +5,15 @@ import "../style.css";
 import { StoryPlayer } from "./StoryPlayer";
 
 const rootElement = document.getElementById("root");
+const previewData = new URLSearchParams(location.search).has("long-name")
+  ? {
+      ...sampleRepoWrapped,
+      repo: {
+        ...sampleRepoWrapped.repo,
+        fullName: "microsoft/vscode-python-environments",
+      },
+    }
+  : sampleRepoWrapped;
 
 if (!rootElement) {
   throw new Error("Story preview root element was not found");
@@ -20,6 +29,6 @@ rootElement.style.placeItems = "center";
 
 createRoot(rootElement).render(
   <StrictMode>
-    <StoryPlayer data={sampleRepoWrapped} />
+    <StoryPlayer data={previewData} />
   </StrictMode>,
 );
