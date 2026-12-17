@@ -597,7 +597,7 @@
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
-  padding: 50px 24px 23px;
+  padding: 24px 20px 18px;
   border: 1px solid #ffffff1d;
   border-radius: 28px;
   background:
@@ -643,7 +643,7 @@
 .rw-summary-wordmark {
   margin: 0 0 5px;
   color: var(--accent);
-  font-size: 1.8rem;
+  font-size: 1.55rem;
   font-weight: 950;
   letter-spacing: -0.075em;
   line-height: 1.2;
@@ -654,7 +654,7 @@
   margin: 0;
   overflow-wrap: anywhere;
   color: #ddd8e4;
-  font-size: 0.95rem;
+  font-size: 0.85rem;
   font-weight: 700;
 }
 
@@ -665,17 +665,17 @@
 .rw-summary-total {
   display: flex;
   align-items: baseline;
-  gap: 12px;
-  margin: 12px 0;
+  gap: 8px;
+  margin: 8px 0;
 }
 
 .rw-summary-total strong {
   color: var(--accent);
-  font-size: clamp(3.75rem, 17vw, 5rem);
+  font-size: clamp(3rem, 15vw, 4.5rem);
   font-weight: 950;
   letter-spacing: -0.11em;
-  line-height: 1.1;
-  padding-bottom: 0.06em;
+  line-height: 1;
+  padding-bottom: 0.02em;
 }
 
 .rw-summary-total span {
@@ -686,15 +686,15 @@
 .rw-summary-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
+  gap: 5px;
 }
 
 .rw-summary-stats div {
   display: grid;
   align-content: start;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
-  padding: 8px 9px;
+  padding: 6px 7px;
   border: 1px solid #ffffff13;
   border-radius: 11px;
   background: #ffffff0d;
@@ -702,49 +702,53 @@
 
 .rw-summary-stats strong {
   overflow-wrap: anywhere;
-  font-size: 0.9rem;
+  font-size: 0.84rem;
   font-weight: 850;
   line-height: 1.1;
 }
 
 .rw-summary-stats span {
   color: #b7b2c0;
-  font-size: 0.875rem;
+  font-size: 0.8rem;
   line-height: 1.3;
 }
 
 .rw-summary-languages {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 4px;
+  margin-top: 7px;
 }
 
 .rw-summary-languages strong {
-  width: 100%;
-  font-size: 0.875rem;
+  grid-column: 1 / -1;
+  font-size: 0.82rem;
 }
 
 .rw-summary-languages span {
-  padding: 4px 7px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 3px 5px;
   border: 1px solid #ffffff20;
   border-radius: 20px;
   color: #e5e0eb;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .rw-summary-contributors {
   display: grid;
-  gap: 5px;
-  margin-top: 9px;
+  gap: 4px;
+  margin-top: 7px;
 }
 
 .rw-summary-contributors h3,
 .rw-summary-activity p {
   margin: 0 0 2px;
-  font-size: 0.875rem;
+  font-size: 0.82rem;
   font-weight: 800;
 }
 
@@ -752,13 +756,13 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  gap: 9px;
+  gap: 7px;
 }
 
 .rw-summary-contributor img {
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
   border: 1px solid #ffffff50;
   border-radius: 50%;
   object-fit: cover;
@@ -767,7 +771,7 @@
 .rw-summary-contributor strong {
   min-width: 0;
   overflow: hidden;
-  font-size: 0.875rem;
+  font-size: 0.8rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -775,12 +779,12 @@
 .rw-summary-contributor span {
   margin-left: auto;
   color: #b7b2c0;
-  font-size: 0.875rem;
+  font-size: 0.8rem;
   white-space: nowrap;
 }
 
 .rw-summary-activity {
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .rw-summary-sparkline {
@@ -788,7 +792,7 @@
   align-items: flex-end;
   gap: 3px;
   width: 100%;
-  height: 42px;
+  height: 34px;
 }
 
 .rw-summary-bar {
@@ -801,9 +805,9 @@
 }
 
 .rw-summary-url {
-  margin: 9px 0 0;
+  margin: 6px 0 0;
   color: var(--accent);
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.015em;
   overflow-wrap: anywhere;

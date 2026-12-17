@@ -533,8 +533,10 @@ export function SummaryCard({ data }: StoryCardProps) {
       <div className="rw-summary-languages">
         <strong>Languages</strong>
         {data.languages.length > 0 ? (
-          data.languages.slice(0, 4).map((language) => (
-            <span key={language.name}>{language.name} {language.percent}%</span>
+          data.languages.slice(0, 3).map((language) => (
+            <span key={language.name} title={`${language.name} ${language.percent}%`}>
+              {language.name} {language.percent}%
+            </span>
           ))
         ) : (
           <span>No language data</span>

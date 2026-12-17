@@ -173,6 +173,50 @@ describe("loadRepoWrapped", () => {
     ]);
   });
 
+  it("excludes bot accounts by login suffix and author type", async () => {
+    vi.stubGlobal(
+      "fetch",
+      apiFetch({
+        "/stats/contributors": () =>
+          response([
+            {
+              author: {
+                login: "github-actions[bot]",
+                avatar_url: "https://avatars.test/actions",
+                type: "User",
+              },
+              total: 9,
+              weeks: [{ w: firstWeek, c: 9 }],
+            },
+            {
+              author: {
+                login: "ci-runner",
+                avatar_url: "https://avatars.test/ci",
+                type: "Bot",
+              },
+              total: 8,
+              weeks: [{ w: firstWeek, c: 8 }],
+            },
+            {
+              author: {
+                login: "human",
+                avatar_url: "https://avatars.test/human",
+                type: "User",
+              },
+              total: 2,
+              weeks: [{ w: firstWeek, c: 2 }],
+            },
+          ]),
+      }),
+    );
+
+    const result = await loadRepoWrapped("octo/project");
+
+    expect(result.topContributors).toEqual([
+      { login: "human", avatarUrl: "https://avatars.test/human", commits: 2 },
+    ]);
+  });
+
   it("classifies morning and weekend personas using the punch card", async () => {
     const morningFetch = apiFetch({
       "/stats/punch_card": () =>

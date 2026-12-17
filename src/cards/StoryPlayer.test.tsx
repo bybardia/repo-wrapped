@@ -64,6 +64,35 @@ describe("story cards", () => {
     expect(markup).not.toContain("1 days");
   });
 
+  it("keeps the summary compact with four languages and long contributor names", () => {
+    const data = {
+      ...sampleRepoWrapped,
+      languages: [
+        { name: "TypeScript", percent: 40 },
+        { name: "JavaScript", percent: 30 },
+        { name: "AssemblyScript", percent: 20 },
+        { name: "CSS", percent: 10 },
+      ],
+      topContributors: [
+        { ...sampleRepoWrapped.topContributors[0], login: "contributor-with-a-very-long-account-name" },
+        { ...sampleRepoWrapped.topContributors[1], login: "another-very-long-contributor-account" },
+        { ...sampleRepoWrapped.topContributors[2], login: "third-extremely-long-contributor-name" },
+      ],
+    };
+    const markup = renderToStaticMarkup(<SummaryCard data={data} />);
+    const languageMarkup = markup.match(
+      /<div class="rw-summary-languages">([\s\S]*?)<\/div>/,
+    )?.[1];
+
+    expect(languageMarkup).toBeDefined();
+    expect(languageMarkup?.match(/<span\b/g)).toHaveLength(3);
+    expect(languageMarkup).not.toContain("CSS 10%");
+    expect(markup).toContain("contributor-with-a-very-long-account-name");
+    expect(markup).toContain("another-very-long-contributor-account");
+    expect(markup).toContain("third-extremely-long-contributor-name");
+    expect(markup).toContain("bybardia.github.io/repo-wrapped");
+  });
+
   it("sets a shrink-to-fit name size for long repository names", () => {
     const data = {
       ...sampleRepoWrapped,

@@ -27,6 +27,7 @@ type Contributor = {
   author: {
     login: string;
     avatar_url: string;
+    type?: string;
   } | null;
   total: number;
   weeks: Array<{
@@ -340,7 +341,10 @@ function buildResult(repoData: RepoResponse, stats: StatsData): RepoWrapped {
           contributor,
         ): contributor is Contributor & {
           author: NonNullable<Contributor["author"]>;
-        } => contributor.author !== null,
+        } =>
+          contributor.author !== null &&
+          !contributor.author.login.endsWith("[bot]") &&
+          contributor.author.type !== "Bot",
       )
       .map((contributor) => ({
         login: contributor.author.login,
