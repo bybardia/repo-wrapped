@@ -51,10 +51,27 @@ type ApiResult<T> = {
 };
 
 function parseRepositoryInput(ownerOrInput: string, repo?: string) {
-  const input = repo === undefined ? ownerOrInput.trim() : `${ownerOrInput.trim()}/${repo.trim()}`;
-  let path: string;
+  let input =
+    repo === undefined
+      ? ownerOrInput.trim()
+      : `${ownerOrInput.trim()}/${repo.trim()}`;
+  if (repo === undefined) {
+    const refMatch = input.match(/<copilot-ref\b([^>]*)\/?>/i);
+    if (refMatch) {
+      const attributes = refMatch[1];
+      const targetId = attributes.match(/\btarget-id=(["'])(.*?)\1/i)?.[2];
+      const label = attributes.match(/\blabel=(["'])(.*?)\1/i)?.[2];
+      input = targetId || label || input;
+    }
+  }
+  input = input.trim().replace(/\.+$/, "");
 
-  if (/^https?:\/\//i.test(input)) {
+  if (/^github\.com(?=\/|$)/i.test(input)) {
+    input = `https://${input}`;
+  }
+
+  let path: string;
+  if (/^[a-z][a-z\d+.-]*:\/\//i.test(input)) {
     let url: URL;
     try {
       url = new URL(input);
@@ -62,16 +79,19 @@ function parseRepositoryInput(ownerOrInput: string, repo?: string) {
       throw new Error("Enter a repository as owner/repo or a GitHub URL.");
     }
 
-    if (url.hostname.toLowerCase() !== "github.com") {
+    if (!["github.com", "www.github.com"].includes(url.hostname.toLowerCase())) {
       throw new Error("Enter a repository URL from github.com.");
     }
     path = url.pathname.replace(/^\/+|\/+$/g, "");
   } else {
+    if (/^[^/]+\.[^/]+\/.+/.test(input)) {
+      throw new Error("Enter a repository URL from github.com.");
+    }
     path = input.replace(/^\/+|\/+$/g, "");
   }
 
   const parts = path.split("/");
-  if (parts.length !== 2 || parts.some((part) => !part)) {
+  if (parts.length < 2 || parts.slice(0, 2).some((part) => !part)) {
     throw new Error("Enter a repository as owner/repo or a GitHub URL.");
   }
 

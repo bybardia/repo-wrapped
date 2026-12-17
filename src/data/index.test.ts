@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadRepoWrapped } from "./index";
 
-const apiRoot = "https://api.github.com/repos/octo/project";
 const firstWeek = Date.UTC(2025, 0, 5) / 1_000;
 const weekSeconds = 7 * 24 * 60 * 60;
 
@@ -66,12 +65,13 @@ function apiFetch(overrides: Record<string, () => Response | Promise<Response>> 
     const url = String(input);
     const override = Object.entries(overrides).find(([suffix]) => url.endsWith(suffix));
     if (override) return override[1]();
-    if (url === apiRoot) {
+    if (/^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+$/.test(url)) {
+      const [, , owner, repo] = new URL(url).pathname.split("/");
       return response({
-        full_name: "octo/project",
+        full_name: `${owner}/${repo}`,
         description: null,
         stargazers_count: 42,
-        html_url: "https://github.com/octo/project",
+        html_url: `https://github.com/${owner}/${repo}`,
         private: false,
       });
     }
@@ -89,6 +89,44 @@ describe("loadRepoWrapped", () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.stubGlobal("sessionStorage", undefined);
+  });
+
+  it.each([
+    ["owner/repo form", "vitejs/vite"],
+    [
+      "copilot repo reference",
+      '<copilot-ref kind="repo" target-id="https://github.com/vitejs/vite" label="vitejs/vite" />',
+    ],
+    [
+      "copilot repo reference without a URL in target-id",
+      '<copilot-ref kind="repo" target-id="vitejs/vite" label="vitejs/vite" />',
+    ],
+    [
+      "duplicate copilot repo references",
+      '<copilot-ref kind="repo" target-id="https://github.com/vitejs/vite" label="vitejs/vite" /> and <copilot-ref kind="repo" target-id="https://github.com/vitejs/vite" label="vitejs/vite" />',
+    ],
+    [
+      "GitHub URL with extra path",
+      "https://github.com/vitejs/vite/tree/main/packages",
+    ],
+    [
+      "copilot reference with URL suffixes",
+      '<copilot-ref kind="repo" target-id="https://github.com/vitejs/vite/?tab=readme#top" label="vitejs/vite" />',
+    ],
+    ["surrounding whitespace", "  vitejs/vite  "],
+    ["pasted URL with trailing period", "https://github.com/vitejs/vite."],
+    ["GitHub URL without protocol", "github.com/vitejs/vite"],
+  ])("parses %s as vitejs/vite", async (_description, input) => {
+    const mockFetch = apiFetch();
+    vi.stubGlobal("fetch", mockFetch);
+
+    const result = await loadRepoWrapped(input);
+
+    expect(result.repo.fullName).toBe("vitejs/vite");
+    expect(mockFetch).toHaveBeenCalledWith(
+      "https://api.github.com/repos/vitejs/vite",
+      expect.anything(),
+    );
   });
 
   it("derives repository, activity, peaks, persona, languages and contributors", async () => {
@@ -370,6 +408,19 @@ describe("loadRepoWrapped", () => {
     await expect(loadRepoWrapped("octo/project")).rejects.toThrow(
       "GitHub request failed (500)",
     );
+  });
+
+  it("rejects non-GitHub hosts with a clear message", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(loadRepoWrapped("https://gitlab.com/vitejs/vite")).rejects.toThrow(
+      "Enter a repository URL from github.com.",
+    );
+    await expect(loadRepoWrapped("gitlab.com/vitejs/vite")).rejects.toThrow(
+      "Enter a repository URL from github.com.",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("retries three 202 stats endpoints twice with backoff and status updates", async () => {
